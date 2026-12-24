@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4 - Draft
+
+- Accepted [RDO-0002](proposals/RDO-0002-one-identity-per-object.md): every RDO object has its own Reticulum Identity. No two objects share a key, and no key speaks for all objects of a twin.
+- Replaced the shared-Twin-Identity address binding with the fixed name `rdo.object` under each object's own Identity. Removed the token and the announce application payload.
+- Defined self-verifying records and optional batch reads, so that records of many objects can travel over one Link while changes still go to each object's own Destination.
+- Added key handling rules, and stated what remains undefined: key succession, and verifiable evidence of which twin owns an object.
+- Stated how Relationships behave when source, destination and owner belong to different twins: who may change them, how a local index of references is kept, and what happens to references when an RDO ID changes. The offline vectors cover it.
+- Fixed the type field of Property and Relationship revisions to the bootstrap IRI. The specialized type goes in the body, as the vectors already did.
+- Accepted [RDO-0003](proposals/RDO-0003-relationship-roles-and-lookup.md) for Relationships:
+  - an optional role on each end, as in UML;
+  - any number of Relationships between the same two objects, each with its own RDO ID and owner;
+  - a lookup for the records that name an object, and offers that tell a node about them;
+  - withdrawal, a signed final revision for any object;
+  - owner statements, signed by the object's key and the Twin Identity.
+- Published [relationship vectors](vectors/relationships-v2.json).
+- Asked forwarding nodes to search for unknown paths, which hash-only lookup needs.
+- Published [owner binding v2](profiles/owner-v2.md) and its [offline vectors](vectors/owner-v2.json). Owner binding v1 is kept for reference and marked as replaced.
+
+Draft 0.4 is **not compatible** with the Draft 0.2 and 0.3 binding. The same object has a different RDO ID under each. The request and result encodings and the `/rdo/1/op` path are unchanged. The revision encoding is unchanged except for two optional role keys and the empty body of a withdrawal. The M3 vocabulary keeps its four classes and gains two role terms.
+
 ## Owner binding v1 — design candidate
 
 - Specified signed token recovery, owner operations, replay handling and immutable revision succession for the core binding. Published [offline vectors](vectors/owner-v1.json) and the [Python/Rust network acceptance procedure](profiles/owner-v1.md).
