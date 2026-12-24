@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4 - Draft
+
+- Accepted [RDO-0002](proposals/RDO-0002-one-identity-per-object.md): every RDO object has its own Reticulum Identity. No two objects share a key, and no key speaks for all objects of a twin.
+- Replaced the shared-Twin-Identity address binding with the fixed name `rdo.object` under each object's own Identity. Removed the token and the announce application payload.
+- Defined self-verifying records and optional batch reads, so that records of many objects can travel over one Link while changes still go to each object's own Destination.
+- Added key handling rules, and stated what remains undefined: key succession, and verifiable evidence of which twin owns an object.
+- Asked forwarding nodes to search for unknown paths, which hash-only lookup needs.
+- Published [owner binding v2](profiles/owner-v2.md) and its [offline vectors](vectors/owner-v2.json). Owner binding v1 is kept for reference and marked as replaced.
+
+Draft 0.4 is **not compatible** with the Draft 0.2 and 0.3 binding. The same object has a different RDO ID under each. The revision, request and result encodings, the `/rdo/1/op` path and the M3 vocabulary are unchanged.
+
 ## Owner binding v1 — design candidate
 
 - Specified signed token recovery, owner operations, replay handling and immutable revision succession for the core binding. Published [offline vectors](vectors/owner-v1.json) and the [Python/Rust network acceptance procedure](profiles/owner-v1.md).

@@ -3,14 +3,14 @@
 Protocol: Reticulum Distributed Objects  
 Acronym: RDO  
 Status: Draft  
-Version: 0.3-draft\
+Version: 0.4-draft\
 Transport: Reticulum Network Stack
 
 ## 1. Status of This Document
 
-Normative **Draft 0.3** adds selective, durable replication using an optional LXMF carrier to Draft 0.2. The distributed M3, shared-Twin-Identity address binding and single-owner operation model remain unchanged. The accepted decision is recorded in [RDO-0001](proposals/RDO-0001-selective-lxmf-replication.md).
+Normative **Draft 0.4** gives every RDO object its own Reticulum Identity and adds self-verifying records and batch reads. It replaces the shared-Twin-Identity address binding of Drafts 0.2 and 0.3. The distributed M3, the single-owner operation model and the optional replication profile of Draft 0.3 remain. The decisions are recorded in [RDO-0002](proposals/RDO-0002-one-identity-per-object.md) and [RDO-0001](proposals/RDO-0001-selective-lxmf-replication.md).
 
-This draft specifies replication semantics, not a completed interoperable wire format. The shared-Identity binding and replication encoding still require Python/Rust interoperability tests. The bootstrap vocabulary in ontology/rdo-core.ttl is unchanged from Draft 0.2.
+This draft specifies replication semantics, not a completed interoperable wire format. The Object-Identity binding and replication encoding still require Python/Rust interoperability tests. The bootstrap vocabulary in ontology/rdo-core.ttl is unchanged from Draft 0.2.
 
 Capitalized MUST, MUST NOT, SHOULD, SHOULD NOT and MAY follow RFC 2119 and RFC 8174.
 
@@ -22,11 +22,11 @@ Every addressable RDO instance has exactly one canonical identifier: its Reticul
 
 ## 3. Goals and Exclusions
 
-Draft 0.3 MUST provide:
+Draft 0.4 MUST provide:
 
 1. A minimal self-describing M3: rdo:Object, rdo:Class, rdo:Property and rdo:Relationship.
 2. Independent, first-class Property and Relationship objects with their own Destinations, types, versions and owners, not embedded authoritative attributes or edges.
-3. Exactly one owning twin per object. A twin Reticulum Identity is distinct from the many object Destinations it may control.
+3. Exactly one owning twin per object, and one Reticulum Identity per object. A Twin Identity is distinct from the Identities of the objects the twin owns.
 4. Reticulum-native hash addressing, owner-authorized operations and safe retries.
 5. Independent potentially incompatible descriptions of an external entity or relationship, without implicit reconciliation.
 6. M2 ontologies without embedding domain rules in the RDO kernel.
@@ -49,7 +49,9 @@ Out of scope: distributed consensus, multi-writer merges, CRDT authority, automa
 
 **Relationship:** An Object with a source Object, destination Object and relationship type.
 
-**Twin Identity:** The persistent cryptographic Reticulum Identity controlled by one twin; it can derive multiple Object Destinations.
+**Object Identity:** The Reticulum Identity (key pair) of exactly one object. The owning twin holds its private part.
+
+**Twin Identity:** The persistent Reticulum Identity by which a twin identifies itself to others, for example as a requester. It is not the Identity of any object.
 
 **Object Destination:** One independently addressed Reticulum SINGLE endpoint, identifying precisely one RDO record.
 
@@ -62,6 +64,8 @@ Out of scope: distributed consensus, multi-writer merges, CRDT authority, automa
 **Operation Request/Result:** An authenticated request addressed to an Object Destination and the owner's recorded outcome.
 
 **Epistemic assessment:** An evidence-based evaluation of claims, made outside RDO.
+
+**Record:** One signed revision together with the public Object Identity needed to verify it.
 
 **Replica:** A non-owning copy of an RDO record. A copy selected for offline availability under the optional replication profile is persisted locally; it is not subject to ordinary transient-cache eviction.
 
@@ -77,11 +81,11 @@ Out of scope: distributed consensus, multi-writer merges, CRDT authority, automa
 
 ## 5. Ownership
 
-Every Object, Property, Relationship and published Class definition MUST have exactly one owning twin. A twin may own thousands of independent Reticulum Destinations using a shared persistent Twin Identity and distinct Destination names.
+Every Object, Property, Relationship and published Class definition MUST have exactly one owning twin. A twin may own thousands of objects. Each has its own Object Identity and Destination, and the twin holds the private keys.
 
 Only an object's owner can commit a new authoritative Object Version or perform an operation that changes it. Nonowners may create their own descriptions or send operation requests. The owner of a Relationship need not own its source or destination; creating a relationship MUST NOT change either endpoint.
 
-Replicas MUST NOT receive private Twin Identity keys during normal replication. Controlled migration of an Identity, Destination derivation data and state to another host MAY preserve the same addresses; automatic ownership transfer and competing active owners remain excluded.
+Replicas MUST NOT receive private Object Identity or Twin Identity keys during normal replication. Controlled migration of Object Identities and state to another host MAY preserve the same addresses; automatic ownership transfer and competing active owners remain excluded.
 
 ## 6. Reticulum Identity, Destinations and Resolution
 
@@ -89,29 +93,39 @@ Replicas MUST NOT receive private Twin Identity keys during normal replication. 
 
 The Destination hash is the sole canonical RDO ID. An external IRI, UUID, package digest, Object Version or host address MUST NOT replace it.
 
-### 6.2 Shared-Identity profile
+### 6.2 Object-Identity profile
 
-The shared-Identity naming convention introduced in Draft 0.2 and retained in Draft 0.3 is:
+Every Object, Class, Property and Relationship instance MUST have its own Reticulum Identity. Its address is derived as follows:
 
 ~~~text
 Reticulum type:  SINGLE
 App:             rdo
-Aspects:         object.<token>
-Identity:        owning twin's Reticulum Identity
-RDO ID:          RNS.Destination.hash(twin_identity, "rdo", "object", token)
+Aspects:         object
+Identity:        the object's own Reticulum Identity
+RDO ID:          RNS.Destination.hash(object_identity, "rdo", "object")
 ~~~
 
-The token SHOULD be an immutable, randomly assigned 16-byte value rendered as 32 lowercase hex characters. It MUST be unique for Destinations under that Identity. It is *Destination derivation material*, not a competing object ID.
+The name is fixed, so one Identity yields exactly one RDO ID. An implementation MUST NOT use one Identity for two objects, and MUST NOT derive one object's private key from another object's key or from a shared seed.
+
+The owning twin holds the private Identity of every object it owns. It MUST persist that Identity before publishing the object.
 
 ### 6.3 Hash-only resolution
 
-RNS path requests resolve a Destination hash and signed public Identity, but its hash alone does not expose arbitrary Destination aspects. Therefore, each Object Destination MUST expose its immutable token and profile version in signed RNS announce/path-response application data. A client supplied only the RDO ID MUST verify the announce, retrieve the public Identity and token, recompute the Destination hash with the fixed app/aspects, and refuse any mismatch before addressing the object. Verified token/Identity bindings MAY be cached.
+A client supplied only the RDO ID requests its path. It MUST verify the signed announce or path response, recompute the Destination hash from the public Identity with the fixed app and aspect, and refuse any mismatch before addressing the object. No further derivation material is needed. A verified pair of RDO ID and public Identity MAY be cached.
 
 No IRI-to-host or object-to-owner directory is required. Announce application data MUST NOT contain a public semantic object catalog. Deployments SHOULD prefer on-demand paths over indiscriminate announces.
 
-### 6.4 Profile verification
+A path request for an object that no node has heard of is answered only if every forwarding node passes it on. Nodes that forward for RDO SHOULD be configured to search for unknown paths on the interfaces where such requests arrive.
 
-The prior Draft 0.1 profile used one Identity per object with a fixed name rdo.object. That is not automatically compatible with this shared-Identity binding. The new binding MUST be validated against Python RNS and LXMF-rs/RNS-rs before claiming network interoperability.
+### 6.4 Self-verifying records
+
+A revision signed by the object's Identity, together with that public Identity, can be verified by anyone who has the RDO ID. The RDO ID is a hash of the public Identity, so the receiver needs neither the owner online nor trust in the sender. Implementations MAY therefore carry records of many objects over one Link or message, from the owner or from a replica.
+
+Such a record proves who wrote the revision. It MUST NOT be treated as proof that the revision is current, or as authority to change the object. A state-changing operation MUST still be sent to the object's own Destination.
+
+### 6.5 Profile verification
+
+Drafts 0.2 and 0.3 placed many objects under one Twin Identity, with a token in the Destination name. That binding is replaced and is not compatible: the same object has a different RDO ID under each. Draft 0.1 also used one Identity per object with the fixed name rdo.object. The present binding MUST be validated against Python RNS and LXMF-rs/RNS-rs before claiming network interoperability.
 
 ## 7. RDF Identity and Vocabulary
 
@@ -257,7 +271,7 @@ It MAY store a pending Operation Request locally and submit it when the owner be
 
 A twin MAY continue operating on objects it owns while disconnected from the rest of the federation. When connectivity returns, replicas can receive the owner-issued resulting state or history.
 
-This is the primary disconnected-write model for Draft 0.3. The optional replication profile does not change it.
+This is the primary disconnected-write model for Draft 0.4. The optional replication profile does not change it.
 
 ## 12. Replication and Synchronization
 
@@ -267,11 +281,11 @@ An owner MAY publish or provide object state, revisions, assertions, relationshi
 
 A replica MUST preserve the RDO ID and owner attribution of replicated data.
 
-Normal replication MUST NOT transfer ownership or private Twin Identity keys. Controlled migration remains a separate administrative procedure under Section 5.
+Normal replication MUST NOT transfer ownership or private Object Identity or Twin Identity keys. Controlled migration remains a separate administrative procedure under Section 5.
 
 ### 12.2 No multi-writer merge requirement
 
-Draft 0.3 does not require replicas to merge competing authoritative histories for the same RDO object because only one owner is permitted to create authoritative changes.
+Draft 0.4 does not require replicas to merge competing authoritative histories for the same RDO object because only one owner is permitted to create authoritative changes.
 
 Synchronization MAY still need to detect:
 
@@ -313,7 +327,7 @@ A replica store and an LXMF propagation spool have separate lifetimes. A device 
 
 ### 12.6 Ownership across one user's devices
 
-Device peers belonging to one person remain separate protocol participants. They MUST use distinct recipient identities for per-device delivery and completion tracking. Normal replication MUST NOT copy the owner's private Twin Identity keys, transfer ownership or cause a replica to announce itself as the owner's canonical Object Destination.
+Device peers belonging to one person remain separate protocol participants. They MUST use distinct recipient identities for per-device delivery and completion tracking. Normal replication MUST NOT copy the owner's private Object Identity or Twin Identity keys, transfer ownership or cause a replica to announce itself as the owner's canonical Object Destination.
 
 Each twin MAY create and modify objects it owns. A proposed edit to a foreign object remains subject to Sections 10 and 11.2, including when both twins belong to the same user. Independent authoritative editing of the same record on several devices is outside this profile.
 
@@ -344,7 +358,7 @@ A deployment MAY maintain application indexes for search or discovery, but those
 
 ### 13.2 No owner directory requirement
 
-A conforming Draft 0.3 implementation MUST NOT require a global object-owner directory for normal object addressing.
+A conforming Draft 0.4 implementation MUST NOT require a global object-owner directory for normal object addressing.
 
 The Reticulum Destination is itself the federation address.
 
@@ -352,13 +366,15 @@ The Reticulum Destination is itself the federation address.
 
 A remote query MAY be served by the owner or, where application policy permits, by a replica.
 
+A read of many objects MAY be served as a batch of records (Section 6.4). The receiver MUST verify each record against its own RDO ID.
+
 A replica response SHOULD identify that it is a replica response and SHOULD expose its known Object Version or freshness information.
 
 An operation that can change authoritative state MUST be submitted to the Object Destination controlled by the owner.
 
 ### 13.4 Cross-owner operations
 
-An application workflow MAY require changes to objects with different owners. Draft 0.3 treats each owner operation independently.
+An application workflow MAY require changes to objects with different owners. Draft 0.4 treats each owner operation independently.
 
 The protocol does not provide an atomic commit across several Object Destinations. Applications requiring such a workflow MUST coordinate the requests at the application layer and handle partial acceptance explicitly.
 
@@ -388,11 +404,11 @@ The optional LXMF replication profile MUST NOT make RPP depend on LXMF or replac
 
 ### 16.1 Object addressing and operations
 
-Every independently addressable Object, Property, Relationship and published Class MUST have a unique Reticulum SINGLE Destination. The Draft 0.2 shared-Twin-Identity derivation and signed-token reconstruction are defined in Section 6.
+Every independently addressable Object, Property, Relationship and published Class MUST have a unique Reticulum SINGLE Destination. Its derivation from the Object Identity is defined in Section 6.
 
 Small operations MAY use RNS packets/Links and MUST authenticate requesters where required. The owner MUST separately authorize every state-changing operation. Large byte transfers MAY use RNS Resources, without an extra fragmentation protocol.
 
-The [shared-Identity owner binding v1](profiles/owner-v1.md) is the candidate compact profile for core owner operations. It fixes signed announce app data, request/result encoding, immutable revision succession, limits and version handling. Its [offline vectors](vectors/owner-v1.json) and two-direction network qualification procedure implement the distinction in §6.4.
+The [Object-Identity owner binding v2](profiles/owner-v2.md) is the candidate compact profile for core owner operations. It fixes address derivation, request/result encoding, immutable revision succession, the record encoding, batch reads, limits and version handling. Its [offline vectors](vectors/owner-v2.json) and two-direction network qualification procedure implement the distinction in §6.5. It replaces the [shared-Identity owner binding v1](profiles/owner-v1.md).
 
 ### 16.2 Optional replica delivery over LXMF
 
@@ -414,7 +430,7 @@ The replication binding MUST represent, for each record:
 - its type and complete record state, including the structural source/value or source/destination references for Property and Relationship records;
 - sufficient verifiable origin and identity-binding information to validate that state without an online owner, either in the delivery or already retained by the recipient.
 
-A recipient MUST check an incoming transfer against its configured sharing policy and validate the original owner's authority for every accepted record. A forwarding peer's signature alone is insufficient when that peer does not own the record. An authenticated LXMF origin may supply owner evidence only when the binding verifies that origin as the record's owner. A forwarding implementation MUST preserve the evidence required by that binding; a relay MUST NOT acquire ownership by carrying the bytes.
+A recipient MUST check an incoming transfer against its configured sharing policy and validate the original owner's authority for every accepted record. The signature made with the record's Object Identity is that evidence. A forwarding peer's signature alone is insufficient when that peer does not own the record. An authenticated LXMF origin may supply owner evidence only when the binding verifies that origin as the record's owner. A forwarding implementation MUST preserve the evidence required by that binding; a relay MUST NOT acquire ownership by carrying the bytes.
 
 A snapshot MUST NOT convert independently owned Properties or Relationships into authoritative fields of another record. Packaging several records together does not establish an atomic snapshot across owners or a complete graph. If a deletion is distributed, it MUST be an explicit owner-authorized record; omission from a snapshot or selection is not deletion.
 
@@ -453,13 +469,19 @@ Large attachments and transfer fragments remain subject to the chosen content-tr
 
 LXMF provides custom application fields, including `FIELD_CUSTOM_TYPE` and `FIELD_CUSTOM_DATA`. They are the intended extension mechanism for this application. The name `rdo.replication.v1` is illustrative and is not yet an assigned or interoperable wire identifier.
 
-Before claiming wire interoperability, a binding MUST specify field assignments and discriminator negotiation, record and receipt encoding, signature coverage and identity-binding verification, version succession, deletion representation, batching and payload limits, and error handling. It MUST include verified vectors and the delayed-delivery acceptance scenario in RDO-0001. These details have not been fixed by the architectural decision in this draft.
+Before claiming wire interoperability, a binding MUST specify field assignments and discriminator negotiation, record and receipt encoding, signature coverage and identity-binding verification, version succession, deletion representation, batching and payload limits, and error handling. It MUST include verified vectors and the delayed-delivery acceptance scenario in RDO-0001. These details have not been fixed by the architectural decision in this draft. The binding SHOULD reuse the record encoding of [owner binding v2](profiles/owner-v2.md), which already settles signature coverage and identity-binding verification for a single record.
 
 Implementation note (non-normative): the initial Rust application can reuse the existing LXMF-rs application-payload and propagation APIs. Its persistence and custody options need to be enabled and verified for the claimed guarantees. SDK support alone does not establish RDO replication conformance.
 
 ## 17. Security and Trust
 
-An owning twin MUST securely persist its Reticulum private Identity and MUST NOT disclose it to replicas. A compromised shared Identity may jeopardize all associated Object Destinations.
+An owning twin MUST securely persist the private Object Identity of each object it owns and its own private Twin Identity, and MUST NOT disclose them to replicas. Private keys SHOULD be encrypted at rest and MUST be covered by the owner's backup.
+
+A compromised Object Identity affects one object. This holds only while the keys are independent (Section 6.2) and are not all exposed together, so the key store remains a sensitive asset.
+
+An object whose key is lost can still be read from replicas, but can no longer be changed or served at its Destination. A replacement key is a new RDO ID. This draft defines no succession between RDO IDs.
+
+This draft defines no evidence by which a third party can verify which twin owns an object, or that two objects share an owner. Applications MUST NOT present an unverified owner name as verified.
 
 Clients MUST verify signed announce data and the reconstructed Destination hash before authenticated operations. A valid Reticulum connection does not grant permission to mutate an object. The owner MUST enforce authorization independently.
 
@@ -494,22 +516,22 @@ A node SHOULD distinguish at least:
 
 M2 ontologies MAY add domain-specific subclasses, property types, relationship types and authorized operations. Their versions SHOULD be identifiable.
 
-An extension MUST NOT replace Destination hashes with another canonical RDO ID, reintroduce embedded authoritative Property/Relationship state, or grant nonowners write authority while claiming Draft 0.3 conformance. Other address profiles and consensus models require explicit future specifications.
+An extension MUST NOT replace Destination hashes with another canonical RDO ID, reintroduce embedded authoritative Property/Relationship state, or grant nonowners write authority while claiming Draft 0.4 conformance. Other address profiles and consensus models require explicit future specifications.
 
 ## 21. Conformance
 
-A core Draft 0.3 implementation MUST support the four M3 classes and their inheritance, give each addressable instance one Reticulum SINGLE Destination hash, maintain one owning twin, and model Property and Relationship as separately owned/addressed Objects.
+A core Draft 0.4 implementation MUST support the four M3 classes and their inheritance, give each addressable instance its own Reticulum Identity and one Reticulum SINGLE Destination hash, maintain one owning twin, and model Property and Relationship as separately owned/addressed Objects.
 
 It MUST support owner-authorized operations with version preconditions and retained duplicate-request protection, independent M2 ontologies, and structural checks without epistemic truth decisions. It MUST NOT require RPP or assign RDO identities to every binary chunk.
 
-Shared-Identity binding implementations MUST demonstrate hash-only discovery with signed token retrieval, correct outbound Destination reconstruction and authorized requests interoperating with Python Reticulum before claiming wire conformance.
+Object-Identity binding implementations MUST demonstrate hash-only discovery, correct outbound Destination reconstruction and authorized requests interoperating with Python Reticulum before claiming wire conformance.
 
 Core conformance MUST NOT require LXMF. An implementation claiming the optional replication profile MUST also satisfy Sections 12.4-12.6 and 16.2-16.6, including selected-peer scope, durable offline reading, preserved owner authority, restart-safe delivery state and application receipts. A semantic-profile implementation MUST NOT claim an interoperable wire protocol until the binding and tests required by Section 16.6 exist.
 
 ## 22. Invariants
 
 1. One addressable object has one canonical RDO ID: its Reticulum Destination hash.
-2. One owning Twin Identity may control many separate Destinations.
+2. Every object has its own Reticulum Identity. One owning twin may hold the keys of many objects, and no two objects share one.
 3. Object, Class, Property and Relationship are first-class RDO Objects; the latter three inherit Object.
 4. Property and Relationship instances are not embedded in source or endpoint Objects.
 5. A Property has source, type and value; a Relationship has source, destination and type.
@@ -528,18 +550,18 @@ Core conformance MUST NOT require LXMF. An implementation claiming the optional 
 ## 23. Example (Non-Normative)
 
 ~~~text
-Twin A / Reticulum Identity A:
+Twin A holds the keys of:
   X  = rdo:Object
   P1 = rdo:Property(source=X, type=Name, value="X")
   R1 = rdo:Relationship(source=X, destination=Y, type=dependsOn)
 
-Twin B / Reticulum Identity B:
+Twin B holds the keys of:
   Y  = rdo:Object
   P2 = rdo:Property(source=Y, type=Status, value="active")
   R2 = rdo:Relationship(source=Y, destination=X, type=supports)
 ~~~
 
-Each named instance above has its own Destination and RDO ID, even when several share a Twin Identity. No object contains a relationship. Whether R1 and R2 refer to the same association is for an epistemic assessment.
+Each named instance above has its own Identity, Destination and RDO ID, even when one twin owns several. No object contains a relationship. Whether R1 and R2 refer to the same association is for an epistemic assessment.
 
 RPP File F similarly owns no embedded ContentHash Property: a separate Property instance refers to F. File bytes are supplied using RPP over an RNS Resource; their content digest is not F's RDO ID.
 

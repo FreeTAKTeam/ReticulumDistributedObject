@@ -1,5 +1,7 @@
 # Shared-Identity owner binding v1
 
+> **Replaced by [owner binding v2](owner-v2.md) in RDO Draft 0.4.** This profile puts many objects under one Twin Identity, which RDO no longer allows. It stays here because existing implementations and RPP refer to it. Do not start new work from it.
+
 **Candidate for RDO Draft 0.3.** An application given one 16-byte object Destination can discover its owner, authenticate a request and retain a verifiable revision for offline reading. This profile specializes §§6 and 10. The LXMF replication wire profile has its own qualification process.
 
 ## Derive and resolve a SINGLE Destination

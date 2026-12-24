@@ -5,6 +5,8 @@ Decision date: 2026-11-10\
 Specification revision: 0.3-draft\
 Wire binding: Pending
 
+> Draft 0.4 replaced the shared-Twin-Identity derivation mentioned below with one Identity per object. See [RDO-0002](RDO-0002-one-identity-per-object.md). The replication decision itself is unchanged.
+
 ## Problem
 
 One person needs to access the same selected knowledge on three computers, for example Windows, Linux and Raspberry Pi OS machines on different networks. A received node must remain readable locally while its authoring computer is offline. A recipient that is offline when an update is published must be able to obtain that update later, including after the authoring computer disconnects.
