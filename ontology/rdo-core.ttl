@@ -1,8 +1,9 @@
 @prefix rdo:  <https://freetakteam.github.io/rdo/ontology#> .
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-# RDO M3 bootstrap ontology, Draft 0.2.
+# RDO M3 bootstrap ontology, Draft 0.4.
 # These IRIs name vocabulary terms, not network-routable RDO instance IDs.
 # Each independently published instance has one separate Reticulum SINGLE
 # Destination hash as canonical RDO ID.
@@ -42,6 +43,16 @@ rdo:destination a rdf:Property ;
     rdfs:domain rdo:Relationship ;
     rdfs:range rdo:Object ;
     rdfs:comment "Destination RDO Object of a Relationship instance."@en .
+
+rdo:sourceRole a rdf:Property ;
+    rdfs:domain rdo:Relationship ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Optional name of the source end: what the source Object is in this Relationship."@en .
+
+rdo:destinationRole a rdf:Property ;
+    rdfs:domain rdo:Relationship ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Optional name of the destination end: what the destination Object is in this Relationship."@en .
 
 rdo:value a rdf:Property ;
     rdfs:domain rdo:Property ;

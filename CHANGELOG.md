@@ -8,11 +8,17 @@
 - Added key handling rules, and stated what remains undefined: key succession, and verifiable evidence of which twin owns an object.
 - Stated how Relationships behave when source, destination and owner belong to different twins: who may change them, how a local index of references is kept, and what happens to references when an RDO ID changes. The offline vectors cover it.
 - Fixed the type field of Property and Relationship revisions to the bootstrap IRI. The specialized type goes in the body, as the vectors already did.
-- Stated three limits for Relationships: no request finds those that name an object, no signed statement ends one, and a record does not show which twin made it.
+- Accepted [RDO-0003](proposals/RDO-0003-relationship-roles-and-lookup.md) for Relationships:
+  - an optional role on each end, as in UML;
+  - any number of Relationships between the same two objects, each with its own RDO ID and owner;
+  - a lookup for the records that name an object, and offers that tell a node about them;
+  - withdrawal, a signed final revision for any object;
+  - owner statements, signed by the object's key and the Twin Identity.
+- Published [relationship vectors](vectors/relationships-v2.json).
 - Asked forwarding nodes to search for unknown paths, which hash-only lookup needs.
 - Published [owner binding v2](profiles/owner-v2.md) and its [offline vectors](vectors/owner-v2.json). Owner binding v1 is kept for reference and marked as replaced.
 
-Draft 0.4 is **not compatible** with the Draft 0.2 and 0.3 binding. The same object has a different RDO ID under each. The revision, request and result encodings, the `/rdo/1/op` path and the M3 vocabulary are unchanged.
+Draft 0.4 is **not compatible** with the Draft 0.2 and 0.3 binding. The same object has a different RDO ID under each. The request and result encodings and the `/rdo/1/op` path are unchanged. The revision encoding is unchanged except for two optional role keys and the empty body of a withdrawal. The M3 vocabulary keeps its four classes and gains two role terms.
 
 ## Owner binding v1 — design candidate
 
