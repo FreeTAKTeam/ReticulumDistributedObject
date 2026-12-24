@@ -127,6 +127,15 @@ Such a record proves who wrote the revision. It MUST NOT be treated as proof tha
 
 Drafts 0.2 and 0.3 placed many objects under one Twin Identity, with a token in the Destination name. That binding is replaced and is not compatible: the same object has a different RDO ID under each. Draft 0.1 also used one Identity per object with the fixed name rdo.object. The present binding MUST be validated against Python RNS and LXMF-rs/RNS-rs before claiming network interoperability.
 
+### 6.6 References when an RDO ID changes
+
+An RDO ID changes when an object moves to this binding from an earlier one, and when its key is replaced. Nothing in this specification maps an old RDO ID to a new one. Property and Relationship objects that name the old ID keep naming it, and nobody but their own owners can change that.
+
+- An owner that moves its objects to this binding MUST publish each one as a new object with a new genesis revision, and MUST write new RDO IDs, not old ones, into references to objects that have moved. It is practical to create all keys first, because the new IDs are then known before any reference is signed.
+- When the target of a reference receives a new ID, the owner of the referring Property or Relationship MAY commit a successor revision that names it. The referring object keeps its own RDO ID.
+- An owner needs the new ID of a foreign object from that object's owner, over a channel the application trusts. A node MUST NOT redirect a reference on the word of anyone else.
+- A reference that still names an old ID is unresolved. That is not evidence that the object was deleted.
+
 ## 7. RDF Identity and Vocabulary
 
 The bootstrap M3 is defined by ontology/rdo-core.ttl. Its stable ontology IRIs denote language terms; they are not an alternative to Destination hash identities for instantiated RDO objects.
@@ -161,9 +170,26 @@ An rdo:Relationship instance MUST be a separate RDO Object with its own Destinat
 
 The source and destination may have distinct owners. The Relationship owner need not own either. Multiple twins may independently describe the same association (including reversed endpoints). RDO MUST NOT conflate or overwrite them.
 
+A valid Relationship record proves only that the holder of the Relationship's own key made the statement. It does not show that an endpoint exists, that the owner of an endpoint agrees, or which twin made the statement. An application MUST NOT present a Relationship as a statement by the owner of an endpoint on the strength of the record alone.
+
+The owner of a Relationship decides who may read it, and the owner of an endpoint has no say in that. A Relationship record names both endpoints, so sharing it also discloses their RDO IDs.
+
 ### 9.4 M2 specialization
 
 M2 ontologies define specialized types, permitted values, relation semantics and domain operations. RDO M3 MUST NOT contain RPP, DAF or R3AKT-specific types or decide which statements are epistemically valid.
+
+### 9.5 Finding what refers to an object
+
+Property and Relationship objects point to other objects. The objects they point to do not point back. A node that has only object X can therefore read X, but cannot learn from it which Properties and Relationships name X. Draft 0.4 defines no network request for that question. A node learns of them only by receiving their RDO IDs or records in another way, such as application configuration, a replication selection (Section 12.4) or an application message.
+
+A node MAY keep a local index from an RDO ID to the accepted records that refer to it. For such an index:
+
+- Entries MUST come from accepted records, and MUST follow each record's accepted head. When a new revision names another endpoint, the entry under the old one is removed.
+- Every Relationship MUST remain a separate entry with its own RDO ID, even when several name the same endpoints and type.
+- A reference to an object that the node does not hold is valid. The node MUST NOT reject the record or treat the object as deleted.
+- The index is always partial. Twins may hold Relationships that this node has never seen or may not read. An application MUST NOT present the result as every Relationship of an object, or read an empty result as proof that there are none.
+
+The index is a query aid (Section 13.1). It is not part of X and gives nobody authority over X.
 
 ## 10. Operation Model
 
@@ -536,7 +562,7 @@ Core conformance MUST NOT require LXMF. An implementation claiming the optional 
 4. Property and Relationship instances are not embedded in source or endpoint Objects.
 5. A Property has source, type and value; a Relationship has source, destination and type.
 6. Different twins may author independent descriptions of the same real-world association.
-7. Only the owner may commit changes; references grant no authority to mutate endpoints.
+7. Only the owner may commit changes; references grant no authority to mutate endpoints, and owning an endpoint grants no authority over the reference.
 8. RDO validates structural/protocol correctness, never factual truth.
 9. RPP is an M2 ontology over RDO, with bulk bytes handled by Reticulum Resources.
 10. RDO identity is not an imported IRI, content digest, object version or host address.
@@ -561,7 +587,9 @@ Twin B holds the keys of:
   R2 = rdo:Relationship(source=Y, destination=X, type=supports)
 ~~~
 
-Each named instance above has its own Identity, Destination and RDO ID, even when one twin owns several. No object contains a relationship. Whether R1 and R2 refer to the same association is for an epistemic assessment.
+A third twin C could also hold the key of R3 = rdo:Relationship(source=X, destination=Y, type=dependsOn), without owning X or Y.
+
+Each named instance above has its own Identity, Destination and RDO ID, even when one twin owns several. No object contains a relationship, and X alone does not reveal P1, R1, R2 or R3. Whether R1 and R2 refer to the same association is for an epistemic assessment.
 
 RPP File F similarly owns no embedded ContentHash Property: a separate Property instance refers to F. File bytes are supplied using RPP over an RNS Resource; their content digest is not F's RDO ID.
 

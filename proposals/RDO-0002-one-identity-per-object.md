@@ -40,13 +40,15 @@ This is a breaking change to a binding that was still a candidate. An object has
 
 These stay the same: the revision encoding and its signature input, the request and result encoding, the `/rdo/1/op` path, statuses, replay rules, limits and the M3 vocabulary.
 
+Every Property and Relationship that names a moved object has to be published again with the new RDO ID. Where the object and the Relationship have different owners, those owners have to exchange the new IDs first. Section 6.6 of the specification has the rules.
+
 Known users of v1 are `rdo-core` and `rpp-core` in Fabric and the RPP specification, which pins v1 at a fixed commit. Each needs its own change.
 
 ## Security effects
 
 - A compromised object key affects one object, provided keys are independent and not all exposed together.
 - The owner now stores and backs up one key per object. That is 64 bytes each, or about 51 MB for 800,000 objects.
-- An address no longer shows that two objects have the same owner. This is better for privacy. It also means that a receiver cannot verify which twin owns an object.
+- An address no longer shows that two objects have the same owner. This is better for privacy. It also means that a receiver cannot verify which twin owns an object. This weighs most on Relationships. Under v1, a shared Identity showed that a Relationship and its source had the same owner. Under v2, a Relationship by the source's owner and one by a stranger look alike.
 - A valid record is not proof that it is current. A sender can hold back newer revisions or whole records. A receiver that needs the current state reads the object on its own Link, and the owner answers STALE to a change based on an old version.
 - A batch answer gives the same null for unknown, not held and not permitted, so it does not reveal which objects exist.
 
@@ -56,6 +58,8 @@ One Reticulum Identity per object makes little difference to speed. In a loopbac
 
 ## Details left open
 
+- Asking an object, or a replica node, which Relationships name it. Draft 0.3 had no such request either.
+- A signed statement that an object, such as a Relationship, no longer holds.
 - Verifiable evidence of the owning twin. A statement signed by both the object's key and the Twin Identity is the likely form.
 - Succession from a lost or stolen key to a new RDO ID.
 - Batch writes. Each change goes to the object's own Destination.
