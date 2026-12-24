@@ -58,9 +58,8 @@ One Reticulum Identity per object makes little difference to speed. In a loopbac
 
 ## Details left open
 
-- Asking an object, or a replica node, which Relationships name it. Draft 0.3 had no such request either.
-- A signed statement that an object, such as a Relationship, no longer holds.
-- Verifiable evidence of the owning twin. A statement signed by both the object's key and the Twin Identity is the likely form.
 - Succession from a lost or stolen key to a new RDO ID.
 - Batch writes. Each change goes to the object's own Destination.
 - The LXMF replication encoding, which should reuse the record.
+
+[RDO-0003](RDO-0003-relationship-roles-and-lookup.md) settles three points that were open here: finding the Relationships of an object, withdrawal, and evidence of the owning twin.

@@ -47,7 +47,13 @@ Out of scope: distributed consensus, multi-writer merges, CRDT authority, automa
 
 **Property:** An Object with a source Object, property type and a typed literal or object reference as its value.
 
-**Relationship:** An Object with a source Object, destination Object and relationship type.
+**Relationship:** An Object with a source Object, destination Object and relationship type. Each end may have a role.
+
+**Role:** The name of one end of a Relationship. It says what the object at that end is in the Relationship.
+
+**Withdrawal:** The final revision of an object, by which its owner states that the object no longer holds.
+
+**Owner statement:** Evidence, signed by both the object's key and the Twin Identity, that a twin owns an object.
 
 **Object Identity:** The Reticulum Identity (key pair) of exactly one object. The owning twin holds its private part.
 
@@ -86,6 +92,16 @@ Every Object, Property, Relationship and published Class definition MUST have ex
 Only an object's owner can commit a new authoritative Object Version or perform an operation that changes it. Nonowners may create their own descriptions or send operation requests. The owner of a Relationship need not own its source or destination; creating a relationship MUST NOT change either endpoint.
 
 Replicas MUST NOT receive private Object Identity or Twin Identity keys during normal replication. Controlled migration of Object Identities and state to another host MAY preserve the same addresses; automatic ownership transfer and competing active owners remain excluded.
+
+### 5.1 Evidence of the owning twin
+
+A record shows that the holder of the object's key wrote it. It does not show which twin that is. An owner MAY issue an owner statement, signed by the object's key and by the Twin Identity. Both signatures are needed: without the first, a twin could claim an object it does not own, and without the second, anyone could put a twin's name on their own object.
+
+- A node MUST NOT name an owning twin as verified without a valid owner statement.
+- When there is no statement, the owning twin is unknown. A node MUST NOT read that as evidence that the object belongs to a stranger.
+- To present a Relationship as a statement by the owner of an endpoint, a node MUST hold valid owner statements for the Relationship and for that endpoint, and both MUST name the same twin.
+- An owner statement discloses that a twin owns the object, and lets readers link objects of one twin. The owner decides who receives it. A replica MUST NOT pass it to a peer that its sharing policy does not allow.
+- An owner statement is evidence about ownership. It is not evidence that what the object says is true.
 
 ## 6. Reticulum Identity, Destinations and Resolution
 
@@ -168,9 +184,22 @@ An rdo:Property instance MUST be a separate RDO Object with its own Destination 
 
 An rdo:Relationship instance MUST be a separate RDO Object with its own Destination and owner. It MUST identify source RDO ID, destination RDO ID and relationship type. Additional relationship attributes are separately addressed rdo:Property instances whose source is this Relationship object.
 
+**Roles.** Each end of a Relationship MAY have a role, as an association end has a name in UML. The source role says what the source object is in this Relationship, and the destination role says what the destination object is. In a Relationship of type reportsTo from X to Y, the roles could be `report` for X and `manager` for Y.
+
+- A role is part of the signed state of the Relationship, so every node can read it without the ontology. It does not change either endpoint.
+- Either role, or both, may be absent. An absent role means that the Relationship does not name that end. It has no default.
+- A role has meaning together with the relationship type. The M2 definition of the type MAY list the roles of its ends and MAY require them. RDO checks only the structure of a role, not whether the type allows it.
+- Roles are compared exactly, as encoded. Names shown to users, including translations, belong to the M2 definition.
+
+**Several Relationships between the same objects.** Any number of Relationships MAY exist between the same two objects at the same time. They may differ in type, direction or roles, or in nothing but their RDO ID. Each has its own key, Destination, revisions and owner, and the owners may be different twins. A node:
+
+- MUST tell Relationships apart by RDO ID, never by their endpoints, type or roles;
+- MUST NOT merge them, replace one with another, or refuse one because another already exists;
+- MUST NOT apply a change or withdrawal of one to any other.
+
 The source and destination may have distinct owners. The Relationship owner need not own either. Multiple twins may independently describe the same association (including reversed endpoints). RDO MUST NOT conflate or overwrite them.
 
-A valid Relationship record proves only that the holder of the Relationship's own key made the statement. It does not show that an endpoint exists, that the owner of an endpoint agrees, or which twin made the statement. An application MUST NOT present a Relationship as a statement by the owner of an endpoint on the strength of the record alone.
+A valid Relationship record proves only that the holder of the Relationship's own key made the statement. It does not show that an endpoint exists, that the owner of an endpoint agrees, or which twin made the statement. The last of these needs an owner statement (Section 5.1). An application MUST NOT present a Relationship as a statement by the owner of an endpoint on the strength of the record alone.
 
 The owner of a Relationship decides who may read it, and the owner of an endpoint has no say in that. A Relationship record names both endpoints, so sharing it also discloses their RDO IDs.
 
@@ -180,14 +209,20 @@ M2 ontologies define specialized types, permitted values, relation semantics and
 
 ### 9.5 Finding what refers to an object
 
-Property and Relationship objects point to other objects. The objects they point to do not point back. A node that has only object X can therefore read X, but cannot learn from it which Properties and Relationships name X. Draft 0.4 defines no network request for that question. A node learns of them only by receiving their RDO IDs or records in another way, such as application configuration, a replication selection (Section 12.4) or an application message.
+Property and Relationship objects point to other objects. The objects they point to do not point back, and reading object X does not reveal which Properties and Relationships name X. A node can ask for them with a **lookup**. The binding is in [owner binding v2](profiles/owner-v2.md).
 
-A node MAY keep a local index from an RDO ID to the accepted records that refer to it. For such an index:
+**Asking.** A lookup names one object and MAY be narrowed by which end names it, by relationship or property type, and by role. It returns signed records, so the asking node checks each one itself. The node that serves X is the natural place to ask, because its address is X's own RDO ID. A replica node may answer too.
 
-- Entries MUST come from accepted records, and MUST follow each record's accepted head. When a new revision names another endpoint, the entry under the old one is removed.
-- Every Relationship MUST remain a separate entry with its own RDO ID, even when several name the same endpoints and type.
+**Knowing.** The node that serves X knows only the records it holds. A twin that publishes, changes or withdraws a Relationship SHOULD therefore **offer** the record to the nodes that serve its source and destination, unless its own policy keeps the record from them. The same applies to a Property and the objects it names. When a change names another endpoint, the previous one SHOULD be offered the new revision too. The receiving node MAY keep an offered record and MAY refuse it. By offering a record, its owner allows the receiving node to show it to those who may read the object it names.
+
+Keeping an offered record MUST NOT change X, give its author any authority over X, or count as agreement by the owner of X.
+
+**Local index.** A node that answers lookups keeps an index from an RDO ID to the accepted records that refer to it:
+
+- Entries MUST come from accepted records, and MUST follow each record's accepted head. When a new revision names another endpoint, the entry under the old one is removed. When a record is withdrawn, all its entries are removed.
+- Every Relationship MUST remain a separate entry with its own RDO ID, even when several have the same endpoints, type and roles.
 - A reference to an object that the node does not hold is valid. The node MUST NOT reject the record or treat the object as deleted.
-- The index is always partial. Twins may hold Relationships that this node has never seen or may not read. An application MUST NOT present the result as every Relationship of an object, or read an empty result as proof that there are none.
+- The index is always partial. Twins may hold Relationships that this node has never seen or may not disclose. An application MUST NOT present a result as every Relationship of an object, or read an empty result as proof that there are none.
 
 The index is a query aid (Section 13.1). It is not part of X and gives nobody authority over X.
 
@@ -272,6 +307,19 @@ Owners MUST support duplicate detection for state-changing requests within an im
 If the same request identifier is reused with a different payload, the owner MUST reject it.
 
 An implementation SHOULD persist the duplicate-detection record atomically with the state change when local storage permits it.
+
+### 10.6 Withdrawal
+
+The owner of an object MAY withdraw it. A withdrawal is a signed revision of that object that has no body. For a Relationship or Property it means that its owner no longer makes the statement. For any other object it means that its owner no longer publishes it. It says nothing about the external subject, and it never reaches other objects: Relationships and Properties that name a withdrawn object remain until their own owners change them.
+
+- A withdrawal is final. No revision may follow it. To make the statement again, the owner publishes a new object with a new RDO ID.
+- A node that accepts a withdrawal MUST stop presenting earlier revisions as current. It MAY keep them as history.
+- A node MUST accept a valid withdrawal even when it lacks the revisions in between, because nothing can follow it.
+- A node that has accepted a withdrawal MUST NOT accept earlier revisions of that object as current again. It SHOULD keep the withdrawal as long as older copies may still reach it.
+- An owner SHOULD keep answering for a withdrawn object with the withdrawal, so that others can learn of it.
+- Losing contact with an owner, an empty lookup result or a missing record is not a withdrawal.
+
+Another twin may request a withdrawal. The owner authorizes it as any other state-changing operation, and may allow a caller to change an object without allowing it to withdraw it.
 
 ## 11. Disconnected Operation
 
@@ -458,7 +506,7 @@ The replication binding MUST represent, for each record:
 
 A recipient MUST check an incoming transfer against its configured sharing policy and validate the original owner's authority for every accepted record. The signature made with the record's Object Identity is that evidence. A forwarding peer's signature alone is insufficient when that peer does not own the record. An authenticated LXMF origin may supply owner evidence only when the binding verifies that origin as the record's owner. A forwarding implementation MUST preserve the evidence required by that binding; a relay MUST NOT acquire ownership by carrying the bytes.
 
-A snapshot MUST NOT convert independently owned Properties or Relationships into authoritative fields of another record. Packaging several records together does not establish an atomic snapshot across owners or a complete graph. If a deletion is distributed, it MUST be an explicit owner-authorized record; omission from a snapshot or selection is not deletion.
+A snapshot MUST NOT convert independently owned Properties or Relationships into authoritative fields of another record. Packaging several records together does not establish an atomic snapshot across owners or a complete graph. If a deletion is distributed, it MUST be the withdrawal of Section 10.6; omission from a snapshot or selection is not deletion.
 
 ### 16.4 Persistent delivery and receipts
 
@@ -495,7 +543,7 @@ Large attachments and transfer fragments remain subject to the chosen content-tr
 
 LXMF provides custom application fields, including `FIELD_CUSTOM_TYPE` and `FIELD_CUSTOM_DATA`. They are the intended extension mechanism for this application. The name `rdo.replication.v1` is illustrative and is not yet an assigned or interoperable wire identifier.
 
-Before claiming wire interoperability, a binding MUST specify field assignments and discriminator negotiation, record and receipt encoding, signature coverage and identity-binding verification, version succession, deletion representation, batching and payload limits, and error handling. It MUST include verified vectors and the delayed-delivery acceptance scenario in RDO-0001. These details have not been fixed by the architectural decision in this draft. The binding SHOULD reuse the record encoding of [owner binding v2](profiles/owner-v2.md), which already settles signature coverage and identity-binding verification for a single record.
+Before claiming wire interoperability, a binding MUST specify field assignments and discriminator negotiation, record and receipt encoding, signature coverage and identity-binding verification, version succession, deletion representation, batching and payload limits, and error handling. It MUST include verified vectors and the delayed-delivery acceptance scenario in RDO-0001. These details have not been fixed by the architectural decision in this draft. The binding SHOULD reuse the record encoding of [owner binding v2](profiles/owner-v2.md), which already settles signature coverage, identity-binding verification, version succession and withdrawal for a single record.
 
 Implementation note (non-normative): the initial Rust application can reuse the existing LXMF-rs application-payload and propagation APIs. Its persistence and custody options need to be enabled and verified for the claimed guarantees. SDK support alone does not establish RDO replication conformance.
 
@@ -572,6 +620,10 @@ Core conformance MUST NOT require LXMF. An implementation claiming the optional 
 14. A peer's LXMF inbox and an RDO Object Destination have different roles and are not interchangeable identifiers.
 15. Propagation custody, destination delivery and durable local replica acceptance are distinct events.
 16. Core RDO and RPP remain usable without LXMF.
+17. Any number of Relationships may exist between the same two objects. Each has its own RDO ID and owner, and none is merged with another.
+18. A role belongs to one end of one Relationship and changes neither endpoint.
+19. A withdrawal is the last revision of an object and affects no other object.
+20. No lookup result is a complete list of what refers to an object.
 
 ## 23. Example (Non-Normative)
 
@@ -579,17 +631,22 @@ Core conformance MUST NOT require LXMF. An implementation claiming the optional 
 Twin A holds the keys of:
   X  = rdo:Object
   P1 = rdo:Property(source=X, type=Name, value="X")
-  R1 = rdo:Relationship(source=X, destination=Y, type=dependsOn)
+  R1 = rdo:Relationship(source=X, destination=Y, type=reportsTo,
+                        source role=report, destination role=manager)
 
 Twin B holds the keys of:
   Y  = rdo:Object
   P2 = rdo:Property(source=Y, type=Status, value="active")
   R2 = rdo:Relationship(source=Y, destination=X, type=supports)
+
+Twin C holds the keys of:
+  R3 = rdo:Relationship(source=X, destination=Y, type=reportsTo,
+                        source role=deputy, destination role=director)
 ~~~
 
-A third twin C could also hold the key of R3 = rdo:Relationship(source=X, destination=Y, type=dependsOn), without owning X or Y.
+Twin C owns neither X nor Y. R1 and R3 have the same endpoints and type, but different roles and owners, and both stand.
 
-Each named instance above has its own Identity, Destination and RDO ID, even when one twin owns several. No object contains a relationship, and X alone does not reveal P1, R1, R2 or R3. Whether R1 and R2 refer to the same association is for an epistemic assessment.
+Each named instance above has its own Identity, Destination and RDO ID, even when one twin owns several. No object contains a relationship, and X itself does not reveal P1, R1, R2 or R3. A node can ask the node that serves X which of them it knows (Section 9.5). Whether R1 and R2 refer to the same association is for an epistemic assessment.
 
 RPP File F similarly owns no embedded ContentHash Property: a separate Property instance refers to F. File bytes are supplied using RPP over an RNS Resource; their content digest is not F's RDO ID.
 
