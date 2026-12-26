@@ -19,7 +19,7 @@ Relationships are separate objects with their own owners. That leaves four quest
 1. Each end of a Relationship may have a **role**, as an association end has a name in UML.
 2. **Several Relationships** may join the same two objects, with the same or different types and roles, and with different owners. Only the RDO ID tells them apart. Nothing merges them.
 3. A **lookup** asks a node which records name an object. An **offer** tells a node about such a record. The natural node for both is the one that serves the object, because its address is the RDO ID that the asker already has.
-4. A **withdrawal** is a signed final revision without a body.
+4. A **withdrawal** is a signed final revision without a body. [RDO-0004](RDO-0004-withdrawal-names-objects.md) changes this for Relationships and Properties.
 5. An **owner statement**, signed by the object's key and the Twin Identity, shows which twin owns an object.
 
 The normative text is in [SPECIFICATION.md](../SPECIFICATION.md), Sections 5.1, 9.3, 9.5 and 10.6.
@@ -68,7 +68,7 @@ The vocabulary gains `rdo:sourceRole` and `rdo:destinationRole`. The RPP ontolog
 
 ## Cost
 
-In the vectors, a Relationship with two roles is a record of 290 bytes, and 514 bytes with an owner statement. A withdrawal revision is 177 bytes. A 64 KiB answer therefore holds about 220 such records, or about 125 with statements. Lookup time and network cost have not been measured.
+In the vectors, a Relationship with two roles is a record of 290 bytes, and 514 bytes with an owner statement. A withdrawal revision is 177 bytes, or 211 bytes since [RDO-0004](RDO-0004-withdrawal-names-objects.md). A 64 KiB answer therefore holds about 220 such records, or about 125 with statements. Lookup time and network cost have not been measured.
 
 ## Details left open
 

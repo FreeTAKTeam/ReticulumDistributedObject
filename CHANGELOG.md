@@ -12,13 +12,14 @@
   - an optional role on each end, as in UML;
   - any number of Relationships between the same two objects, each with its own RDO ID and owner;
   - a lookup for the records that name an object, and offers that tell a node about them;
-  - withdrawal, a signed final revision for any object;
+  - withdrawal, a signed final revision for any object (see RDO-0004 below for its body);
   - owner statements, signed by the object's key and the Twin Identity.
 - Published [relationship vectors](vectors/relationships-v2.json).
+- Added [RDO-0004](proposals/RDO-0004-withdrawal-names-objects.md): the withdrawal of a Relationship or Property names the objects that it named before. A node that missed both the publication and the withdrawal can then keep the withdrawal, and an old copy no longer brings the Relationship back. This changes the bytes of these withdrawals. The earlier form, with null in place of the body, is now invalid for them.
 - Asked forwarding nodes to search for unknown paths, which hash-only lookup needs.
 - Published [owner binding v2](profiles/owner-v2.md) and its [offline vectors](vectors/owner-v2.json). Owner binding v1 is kept for reference and marked as replaced.
 
-Draft 0.4 is **not compatible** with the Draft 0.2 and 0.3 binding. The same object has a different RDO ID under each. The request and result encodings and the `/rdo/1/op` path are unchanged. The revision encoding is unchanged except for two optional role keys and the empty body of a withdrawal. The M3 vocabulary keeps its four classes and gains two role terms.
+Draft 0.4 is **not compatible** with the Draft 0.2 and 0.3 binding. The same object has a different RDO ID under each. The request and result encodings and the `/rdo/1/op` path are unchanged. The revision encoding is unchanged except for two optional role keys and the body of a withdrawal, which is an array or null. The M3 vocabulary keeps its four classes and gains two role terms.
 
 ## Owner binding v1 — design candidate
 

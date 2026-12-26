@@ -213,13 +213,14 @@ Property and Relationship objects point to other objects. The objects they point
 
 **Asking.** A lookup names one object and MAY be narrowed by which end names it, by relationship or property type, and by role. It returns signed records, so the asking node checks each one itself. The node that serves X is the natural place to ask, because its address is X's own RDO ID. A replica node may answer too.
 
-**Knowing.** The node that serves X knows only the records it holds. A twin that publishes, changes or withdraws a Relationship SHOULD therefore **offer** the record to the nodes that serve its source and destination, unless its own policy keeps the record from them. The same applies to a Property and the objects it names. When a change names another endpoint, the previous one SHOULD be offered the new revision too. The receiving node MAY keep an offered record and MAY refuse it. By offering a record, its owner allows the receiving node to show it to those who may read the object it names.
+**Knowing.** The node that serves X knows only the records it holds. A twin that publishes, changes or withdraws a Relationship SHOULD therefore **offer** the record to the nodes that serve its source and destination, unless its own policy keeps the record from them. The same applies to a Property and the objects it names. When a change names another endpoint, the previous one SHOULD be offered the new revision too. A withdrawal is offered to the nodes that serve the objects it names. The receiving node MAY keep an offered record and MAY refuse it. By offering a record, its owner allows the receiving node to show it to those who may read the object it names.
 
 Keeping an offered record MUST NOT change X, give its author any authority over X, or count as agreement by the owner of X.
 
 **Local index.** A node that answers lookups keeps an index from an RDO ID to the accepted records that refer to it:
 
 - Entries MUST come from accepted records, and MUST follow each record's accepted head. When a new revision names another endpoint, the entry under the old one is removed. When a record is withdrawn, all its entries are removed.
+- A withdrawal has no entries, although it names objects.
 - Every Relationship MUST remain a separate entry with its own RDO ID, even when several have the same endpoints, type and roles.
 - A reference to an object that the node does not hold is valid. The node MUST NOT reject the record or treat the object as deleted.
 - The index is always partial. Twins may hold Relationships that this node has never seen or may not disclose. An application MUST NOT present a result as every Relationship of an object, or read an empty result as proof that there are none.
@@ -310,12 +311,13 @@ An implementation SHOULD persist the duplicate-detection record atomically with 
 
 ### 10.6 Withdrawal
 
-The owner of an object MAY withdraw it. A withdrawal is a signed revision of that object that has no body. For a Relationship or Property it means that its owner no longer makes the statement. For any other object it means that its owner no longer publishes it. It says nothing about the external subject, and it never reaches other objects: Relationships and Properties that name a withdrawn object remain until their own owners change them.
+The owner of an object MAY withdraw it. A withdrawal is a signed revision of that object that has no state. For a Relationship or Property it means that its owner no longer makes the statement. For any other object it means that its owner no longer publishes it. It says nothing about the external subject, and it never reaches other objects: Relationships and Properties that name a withdrawn object remain until their own owners change them.
 
+- The withdrawal of a Relationship or Property MUST name the objects that its last revision named, and SHOULD name those that only earlier revisions named. A node that serves one of them can then tell that the withdrawal concerns it, even when it has never seen the Relationship or Property. The names are for delivery only. They state nothing about those objects.
 - A withdrawal is final. No revision may follow it. To make the statement again, the owner publishes a new object with a new RDO ID.
 - A node that accepts a withdrawal MUST stop presenting earlier revisions as current. It MAY keep them as history.
 - A node MUST accept a valid withdrawal even when it lacks the revisions in between, because nothing can follow it.
-- A node that has accepted a withdrawal MUST NOT accept earlier revisions of that object as current again. It SHOULD keep the withdrawal as long as older copies may still reach it.
+- A node that has accepted a withdrawal MUST NOT accept earlier revisions of that object as current again. It SHOULD keep the withdrawal as long as older copies may still reach it, also when it never held an earlier revision.
 - An owner SHOULD keep answering for a withdrawn object with the withdrawal, so that others can learn of it.
 - Losing contact with an owner, an empty lookup result or a missing record is not a withdrawal.
 
